@@ -1,77 +1,63 @@
-import React, { useState } from 'react';
-import { Lock, Unlock, Play, Download } from 'lucide-react';
-import TipButton from './TipButton';
+import { Lock, Unlock, Play } from 'lucide-react';
+import { useState } from 'react';
 import { usePaymentContext } from '../hooks/usePaymentContext';
 
-const ContentCard = ({ content, variant, userTotal }) => {
-  const [paid, setPaid] = useState(false);
+export default function ContentCard({ content, variant = "locked", userTipTotal = 0 }) {
+  const [paid, setPaid] = useState(userTipTotal >= content.unlockAmount);
+  const [isLoading, setIsLoading] = useState(false);
   const { createSession } = usePaymentContext();
-  const isLocked = variant === 'locked';
-  const remaining = Math.max(content.unlockAmount - userTotal, 0);
+  
+  const isUnlocked = paid || variant === "unlocked";
 
-  const handlePayment = async () => {
+  const handleUnlock = async () => {
+    setIsLoading(true);
     try {
-      await createSession(remaining);
+      await createSession(`$${content.unlockAmount}`);
       setPaid(true);
     } catch (error) {
-      console.error('Payment failed:', error);
+      console.error('Unlock failed:', error);
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const canAccess = !isLocked || paid;
-
   return (
-    <div className={`glass-card rounded-lg p-6 ${
-      isLocked ? 'opacity-75' : ''
+    <div className={`gradient-card rounded-lg p-4 transition-all duration-300 ${
+      isUnlocked ? 'hover:scale-105' : 'opacity-75'
     }`}>
-      <div className="flex items-start justify-between mb-4">
+      <div className="flex items-start justify-between mb-3">
         <div className="flex-1">
-          <div className="flex items-center space-x-2 mb-2">
-            {isLocked ? (
-              <Lock className="w-5 h-5 text-red-400" />
-            ) : (
-              <Unlock className="w-5 h-5 text-green-400" />
-            )}
-            <h3 className="text-lg font-semibold text-white">
-              {content.title}
-            </h3>
+          <h3 className="text-white font-semibold">{content.title}</h3>
+          <p className="text-white/80 text-sm mt-1">{content.description}</p>
+        </div>
+        
+        {isUnlocked ? (
+          <div className="flex items-center space-x-1 text-green-400">
+            <Unlock className="w-4 h-4" />
+            <span className="text-xs">Unlocked</span>
           </div>
-          <p className="text-white/80 text-sm mb-3">{content.description}</p>
-          
-          {isLocked && (
-            <div className="text-sm text-white/70">
-              Unlock with ${content.unlockAmount} in total tips
-              {remaining > 0 && (
-                <span className="text-yellow-400 ml-1">
-                  (${remaining} more needed)
-                </span>
-              )}
-            </div>
-          )}
-        </div>
+        ) : (
+          <div className="flex items-center space-x-1 text-white/60">
+            <Lock className="w-4 h-4" />
+            <span className="text-xs">${content.unlockAmount}</span>
+          </div>
+        )}
       </div>
-
-      {canAccess ? (
-        <div className="flex space-x-3">
-          <button className="flex-1 flex items-center justify-center space-x-2 py-3 px-4 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-colors">
-            <Play className="w-4 h-4" />
-            <span>View Content</span>
-          </button>
-          <button className="flex items-center justify-center py-3 px-4 bg-white/20 hover:bg-white/30 text-white rounded-lg transition-colors">
-            <Download className="w-4 h-4" />
-          </button>
-        </div>
+      
+      {isUnlocked ? (
+        <button className="w-full bg-white text-primary px-4 py-2 rounded-md font-semibold hover:bg-gray-100 transition-colors flex items-center justify-center space-x-2">
+          <Play className="w-4 h-4" />
+          <span>View Content</span>
+        </button>
       ) : (
-        <TipButton
-          variant="primary"
-          className="w-full"
-          onClick={handlePayment}
+        <button
+          onClick={handleUnlock}
+          disabled={isLoading}
+          className="w-full bg-white/20 text-white px-4 py-2 rounded-md font-semibold hover:bg-white/30 transition-colors border border-white/30 disabled:opacity-50"
         >
-          {remaining > 0 ? `Pay $${remaining} to Unlock` : 'Unlock Content'}
-        </TipButton>
+          {isLoading ? 'Unlocking...' : `Unlock for $${content.unlockAmount}`}
+        </button>
       )}
     </div>
   );
-};
-
-export default ContentCard;
+}

@@ -1,41 +1,41 @@
-import React from 'react';
-import { useApp } from '../context/AppContext';
+import { useState } from 'react';
+import { Heart, Loader2 } from 'lucide-react';
+import { usePaymentContext } from '../hooks/usePaymentContext';
 
-const TipButton = ({ 
-  children, 
-  amount, 
-  goalId, 
-  variant = 'primary', 
-  className = '', 
-  onClick,
-  ...props 
-}) => {
-  const { setTipModal } = useApp();
+export default function TipButton({ variant = "primary", amount, onTipSuccess, className = "" }) {
+  const [isLoading, setIsLoading] = useState(false);
+  const { createSession } = usePaymentContext();
 
-  const baseClasses = 'px-4 py-3 rounded-lg font-semibold transition-all duration-150 active:scale-95';
-  
-  const variants = {
-    primary: 'bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white shadow-lg hover:shadow-xl',
-    secondary: 'bg-white/20 hover:bg-white/30 text-white border border-white/30 hover:border-white/50'
+  const handleTip = async () => {
+    setIsLoading(true);
+    try {
+      await createSession(`$${amount}`);
+      onTipSuccess?.(amount);
+    } catch (error) {
+      console.error('Tip failed:', error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleClick = () => {
-    if (onClick) {
-      onClick();
-    } else if (amount) {
-      setTipModal({ isOpen: true, selectedTier: null, amount, goalId });
-    }
+  const baseClasses = "px-4 py-2 rounded-lg font-semibold flex items-center space-x-2 transition-all duration-200 disabled:opacity-50";
+  const variantClasses = {
+    primary: "bg-white text-primary hover:bg-gray-50 shadow-lg hover:shadow-xl transform hover:scale-105",
+    secondary: "bg-white/20 text-white border border-white/30 hover:bg-white/30 backdrop-blur-sm"
   };
 
   return (
     <button
-      className={`${baseClasses} ${variants[variant]} ${className}`}
-      onClick={handleClick}
-      {...props}
+      onClick={handleTip}
+      disabled={isLoading}
+      className={`${baseClasses} ${variantClasses[variant]} ${className}`}
     >
-      {children}
+      {isLoading ? (
+        <Loader2 className="w-4 h-4 animate-spin" />
+      ) : (
+        <Heart className="w-4 h-4" />
+      )}
+      <span>${amount}</span>
     </button>
   );
-};
-
-export default TipButton;
+}
